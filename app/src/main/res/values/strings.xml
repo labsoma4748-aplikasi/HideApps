@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Launcher Aman</string>
+    <string name="lock_desc">Dipakai untuk mendeteksi saat aplikasi yang Anda kunci dibuka, lalu menampilkan layar PIN. Tidak membaca isi layar.</string>
 </resources>

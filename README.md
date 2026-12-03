@@ -11,6 +11,27 @@
    (atau tekan **Sembunyikan Semua**).
 3. Untuk memunculkan lagi: ketuk jam 5x → PIN → matikan switch / **Tampilkan Semua**.
 
+## Kunci aplikasi
+1. Ketuk jam 5x → PIN → nyalakan switch **Kunci** pada aplikasi yang ingin dikunci (atau **Kunci Semua**).
+2. Tekan **Aktifkan Kunci** → Aksesibilitas → nyalakan **Kunci Aplikasi (Launcher Aman)**.
+   Di Android 13+, jika tombolnya abu-abu: Pengaturan → Aplikasi → Launcher Aman → menu ⋮ →
+   **Izinkan setelan terbatas**, lalu ulangi.
+3. Saat aplikasi terkunci dibuka (dari mana saja), layar PIN akan muncul. Aplikasi terkunci lagi
+   setelah Anda kembali ke Home, pindah aplikasi, atau layar mati.
+
+Tips: kunci juga aplikasi **Pengaturan** agar orang lain tidak bisa mematikan layanan kunci
+atau menghapus aplikasi ini.
+
+## Mode Kiosk (tidak bisa swipe atas/bawah/samping)
+Ketuk jam 5x → PIN → **Mode Kiosk ON/OFF**. Untuk keluar, lakukan hal yang sama.
+- **Dengan Device Owner (disarankan):** status bar, panel notifikasi, gesture/tombol Home & Recent
+  mati total. Launcher ini jadi Home permanen. Aplikasi yang tidak disembunyikan tetap bisa dibuka.
+- **Tanpa Device Owner:** memakai fitur "Sematkan aplikasi" (App pinning). Aktifkan dulu di
+  Pengaturan → Keamanan → Sematkan aplikasi, dan nyalakan "Minta PIN sebelum melepas sematan".
+  Di mode ini hanya halaman launcher yang bisa dipakai (aplikasi lain tidak bisa dibuka).
+Siapkan semua izin (launcher default, Aksesibilitas) SEBELUM menyalakan Mode Kiosk,
+karena halaman Pengaturan tidak bisa dibuka selama kiosk aktif.
+
 ## Mode Device Owner (opsional, penyembunyian total)
 Di mode biasa aplikasi hanya hilang dari launcher ini. Untuk menyembunyikan di level sistem
 (hilang dari semua launcher, daftar aplikasi, notifikasi dan tidak bisa dijalankan),

@@ -91,6 +91,89 @@ object Hider {
         null // aplikasi sudah di-uninstall
     }
 
+    // ---------- Kunci aplikasi ----------
+    private const val KEY_LOCKED = "locked"
+
+    /** Paket yang sedang dibuka kuncinya (berlaku sampai pindah ke aplikasi lain / layar mati). */
+    @Volatile var unlockedPkg: String? = null
+
+    fun lockedSet(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet(KEY_LOCKED, emptySet())!!.toSet()
+
+    fun isLocked(ctx: Context, pkg: String) = pkg in lockedSet(ctx)
+
+    fun setLocked(ctx: Context, pkg: String, lock: Boolean) {
+        if (pkg == ctx.packageName) return
+        val set = lockedSet(ctx).toMutableSet()
+        if (lock) set.add(pkg) else set.remove(pkg)
+        prefs(ctx).edit().putStringSet(KEY_LOCKED, set).apply()
+    }
+
+    fun isLockServiceOn(ctx: Context): Boolean {
+        val enabled = Settings.Secure.getString(
+            ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val me = ComponentName(ctx, LockService::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
+    }
+
+    // ---------- Mode Kiosk ----------
+    private const val KEY_KIOSK = "kiosk"
+
+    fun kioskOn(ctx: Context) = prefs(ctx).getBoolean(KEY_KIOSK, false)
+
+    fun setKiosk(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_KIOSK, on).apply()
+        if (!on && isDeviceOwner(ctx)) {
+            val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
+            val admin = ComponentName(ctx, AdminReceiver::class.java)
+            dpm.clearPackagePersistentPreferredActivities(admin, ctx.packageName)
+        }
+    }
+
+    fun inLockTask(ctx: Context): Boolean {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        return am.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
+    }
+
+    /**
+     * Device Owner: kunci total (status bar, notifikasi, Home, Recent mati), aplikasi yang
+     * tidak disembunyikan tetap boleh dibuka.
+     * Tanpa Device Owner: memakai "Sematkan aplikasi" (screen pinning) bawaan Android.
+     */
+    fun startKiosk(act: Activity) {
+        if (isDeviceOwner(act)) {
+            val dpm = act.getSystemService(DevicePolicyManager::class.java)
+            val admin = ComponentName(act, AdminReceiver::class.java)
+            val hidden = hiddenSet(act)
+            val allowed = listOf(act.packageName) +
+                launchableApps(act).map { it.pkg }.filter { it !in hidden }
+            dpm.setLockTaskPackages(admin, allowed.toTypedArray())
+            if (Build.VERSION.SDK_INT >= 28) {
+                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+            }
+            val home = android.content.IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT)
+            }
+            dpm.addPersistentPreferredActivity(admin, home, ComponentName(act, MainActivity::class.java))
+        }
+        if (!inLockTask(act)) {
+            try { act.startLockTask() } catch (_: Exception) {}
+        }
+    }
+
+    /** Layar penuh: sembunyikan status bar & navigation bar. */
+    @Suppress("DEPRECATION")
+    fun immersive(act: Activity) {
+        act.window.decorView.systemUiVisibility =
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+
     // ---------- PIN ----------
     private fun hash(pin: String, ctx: Context): String {
         val md = MessageDigest.getInstance("SHA-256")

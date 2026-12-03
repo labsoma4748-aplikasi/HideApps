@@ -100,8 +100,20 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Hider.unlockedPkg = null // kembali ke Home → aplikasi terkunci dikunci lagi
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         reload()
+        if (Hider.kioskOn(this)) {
+            Hider.immersive(this)
+            Hider.startKiosk(this)
+        } else if (Hider.inLockTask(this)) {
+            try { stopLockTask() } catch (_: Exception) {}
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && Hider.kioskOn(this)) Hider.immersive(this)
     }
 
     @Deprecated("Launcher tidak boleh keluar dengan tombol Back")
@@ -128,6 +140,12 @@ class MainActivity : Activity() {
     }
 
     private fun launch(app: AppEntry) {
+        if (Hider.isLocked(this, app.pkg) && Hider.unlockedPkg != app.pkg) {
+            Hider.askPin(this) { Hider.unlockedPkg = app.pkg; open(app) }
+        } else open(app)
+    }
+
+    private fun open(app: AppEntry) {
         val i = packageManager.getLaunchIntentForPackage(app.pkg)
         if (i != null) startActivity(i)
         else Toast.makeText(this, "Tidak bisa dibuka", Toast.LENGTH_SHORT).show()
@@ -154,7 +172,8 @@ class MainActivity : Activity() {
             }
             val app = items[p]
             (cell.getChildAt(0) as ImageView).setImageDrawable(app.icon)
-            (cell.getChildAt(1) as TextView).text = app.label
+            (cell.getChildAt(1) as TextView).text =
+                if (Hider.isLocked(this@MainActivity, app.pkg)) "🔒 " + app.label else app.label
             return cell
         }
     }
