@@ -11,12 +11,12 @@ import android.view.ViewGroup
  * Grid layar utama: setiap ikon punya nomor kotak sendiri (boleh ada kotak kosong),
  * sehingga ikon bisa diseret ke posisi mana saja.
  */
-class HomeGrid(ctx: Context) : ViewGroup(ctx) {
+class HomeGrid(ctx: Context, val offset: Int = 0, cellHdp: Int = 108, val maxRows: Int = 0) : ViewGroup(ctx) {
 
     val cols = 4
     var minRows = 5
     var extraRow = false            // saat menyeret, sediakan 1 baris kosong ekstra di bawah
-    val cellH = Ui.dp(ctx, 108)
+    val cellH = Ui.dp(ctx, cellHdp)
     private var cellW = 1
 
     /** View ikon → nomor kotak. */
@@ -37,11 +37,17 @@ class HomeGrid(ctx: Context) : ViewGroup(ctx) {
         addView(v)
     }
 
+    /** Lepas satu ikon (dipindah ke grid lain). */
+    fun take(v: View) { cells.remove(v); removeView(v) }
+
+    fun capacity() = if (maxRows > 0) maxRows * cols else Int.MAX_VALUE
+
     fun clear() { cells.clear(); removeAllViews() }
 
     fun cellAt(x: Float, y: Float): Int {
         val col = (x / cellW).toInt().coerceIn(0, cols - 1)
-        val row = (y / cellH).toInt().coerceAtLeast(0)
+        var row = (y / cellH).toInt().coerceAtLeast(0)
+        if (maxRows > 0) row = row.coerceAtMost(maxRows - 1)
         return row * cols + col
     }
 
@@ -49,6 +55,7 @@ class HomeGrid(ctx: Context) : ViewGroup(ctx) {
 
     private fun rows(): Int {
         val used = (cells.values.maxOrNull() ?: -1) / cols + 1
+        if (maxRows > 0) return maxRows
         return maxOf(minRows, used) + if (extraRow) 1 else 0
     }
 

@@ -7,38 +7,37 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
-import android.text.Editable
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.view.DragEvent
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.*
-import java.text.SimpleDateFormat
-import java.util.*
 
 /**
- * Launcher (layar Home) bergaya LABSOMA.
- * - Ikon bisa diseret ke kotak mana saja (tekan lama lalu seret).
- * - Seret ikon ke tombol "Info aplikasi" di atas untuk membuka info aplikasi.
- * - Pencarian di bawah.
+ * Launcher LABSOMA (desain Pilihan 2).
+ * - Atas: tanggal Hijriah, lalu Jam Wis 12 jam + detik bergulir + "WIS".
+ * - Tengah/bawah: ikon aplikasi, bisa diseret ke kotak mana saja.
+ * - Paling bawah: dok kaca berisi 4 aplikasi (tanpa nama).
+ * - Seret ikon ke "Info aplikasi" (muncul di atas saat menyeret) untuk info aplikasi.
  * - Pintu rahasia: ketuk jam 5x lalu masukkan PIN.
  */
 class MainActivity : Activity() {
 
-    private lateinit var clock: TextView
+    companion object { const val DOCK = 10_000 } // posisi >= DOCK = slot dok
+
+    private lateinit var jamView: JamView
     private lateinit var date: TextView
     private lateinit var header: LinearLayout
     private lateinit var infoBar: TextView
     private lateinit var scroll: ScrollView
     private lateinit var grid: HomeGrid
-    private lateinit var search: EditText
+    private lateinit var dock: HomeGrid
 
     private var visibleApps: List<AppEntry> = emptyList()
     private var tapCount = 0
@@ -47,12 +46,13 @@ class MainActivity : Activity() {
     private val pkgReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = reload()
     }
-    // Jam Wis diperbarui tepat di pergantian menit Istiwa'
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // Jam diperbarui tepat di setiap pergantian detik Wis
+    private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
             updateClock()
-            handler.postDelayed(this, Waktu.sampaiMenitBerikut())
+            handler.postDelayed(this, Waktu.sampaiDetikBerikut())
         }
     }
 
@@ -66,41 +66,31 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, dp(12), 0)
         }
 
-        // ---------- Header: jam + tanggal (atau zona "Info aplikasi" saat menyeret) ----------
+        // ---------- Header: tanggal Hijriah + Jam Wis ----------
         val top = FrameLayout(this)
         header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(20), 0, dp(12))
-        }
-        clock = TextView(this).apply {
-            textSize = 64f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            setShadowLayer(16f, 0f, 3f, Color.argb(170, 0, 0, 0))
-            setOnClickListener { onClockTap() }
+            setPadding(0, dp(18), 0, dp(8))
         }
         date = TextView(this).apply {
-            textSize = 15f
-            setTextColor(Ui.TEXT_DIM)
-            letterSpacing = 0.05f
-            setShadowLayer(8f, 0f, 2f, Color.argb(170, 0, 0, 0))
+            textSize = 18f
+            setTextColor(Color.parseColor("#E8EEFF"))
+            typeface = Ui.font(context, 700)
+            gravity = Gravity.CENTER
+            setShadowLayer(8f, 0f, 2f, Color.argb(160, 0, 0, 0))
+            setOnClickListener { onClockTap() }
         }
-        header.addView(TextView(this).apply {
-            text = "JAM WIS"
-            textSize = 11f
-            letterSpacing = 0.3f
-            setTextColor(Color.WHITE)
-            background = Ui.solid(context, Ui.ACCENT_SOFT, 10)
-            setPadding(dp(10), dp(3), dp(10), dp(3))
-        })
-        header.addView(clock); header.addView(date)
+        jamView = JamView(this).apply { setOnClickListener { onClockTap() } }
+        header.addView(date)
+        header.addView(jamView, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
         top.addView(header, FrameLayout.LayoutParams(-1, -2))
 
         infoBar = TextView(this).apply {
-            text = "ⓘ  Lepaskan di sini untuk info aplikasi"
+            text = "Lepaskan di sini untuk info aplikasi"
             setTextColor(Color.WHITE)
             textSize = 14f
+            typeface = Ui.font(context, 700)
             gravity = Gravity.CENTER
             background = Ui.glass(context, 24, 0x40)
             visibility = View.GONE
@@ -112,8 +102,8 @@ class MainActivity : Activity() {
         content.addView(top)
 
         // ---------- Area ikon ----------
-        grid = HomeGrid(this)
-        grid.setOnDragListener { _, e -> onGridDrag(e) }
+        grid = HomeGrid(this, offset = 0, cellHdp = 100)
+        grid.setOnDragListener { _, e -> onGridDrag(grid, e) }
         scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             isFillViewport = true
@@ -122,49 +112,18 @@ class MainActivity : Activity() {
         }
         content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // ---------- Pencarian di bawah ----------
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = Ui.glass(context, 28, 0x30)
-            setPadding(dp(18), 0, dp(8), 0)
-        }
-        bar.addView(ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_menu_search)
-            setColorFilter(Color.WHITE)
-            alpha = 0.85f
-        }, LinearLayout.LayoutParams(dp(22), dp(22)))
-        search = EditText(this).apply {
-            hint = "Cari aplikasi…"
-            setHintTextColor(Color.argb(180, 255, 255, 255))
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            background = null
-            setSingleLine()
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setPadding(dp(12), 0, dp(12), 0)
-            addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) = render()
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            })
-            setOnEditorActionListener { _, _, _ ->
-                // Enter = buka hasil pertama
-                val first = filtered().firstOrNull()
-                if (first != null) launch(first)
-                true
-            }
-        }
-        bar.addView(search, LinearLayout.LayoutParams(0, -1, 1f))
-        content.addView(bar, LinearLayout.LayoutParams(-1, dp(56)).apply {
-            setMargins(dp(4), dp(8), dp(4), dp(8))
+        // ---------- Dok kaca ----------
+        dock = HomeGrid(this, offset = DOCK, cellHdp = 86, maxRows = 1)
+        dock.background = Ui.glass(this, 30, 0x24)
+        dock.setOnDragListener { _, e -> onGridDrag(dock, e) }
+        content.addView(dock, LinearLayout.LayoutParams(-1, dp(86)).apply {
+            setMargins(dp(6), dp(8), dp(6), dp(10))
         })
 
-        val root = Ui.withWallpaper(this, content)
-        setContentView(root)
+        setContentView(Ui.withWallpaper(this, content))
         Ui.edgeToEdge(this, content, dp(8), dp(4))
 
-        // jumlah baris minimal = tinggi layar yang tersedia
+        // jumlah baris minimal = tinggi area yang tersedia
         scroll.post {
             grid.minRows = maxOf(1, scroll.height / grid.cellH)
             grid.requestLayout()
@@ -200,8 +159,6 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(tick)
-        if (search.text.isNotEmpty()) search.text.clear()
-        hideKeyboard()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -210,20 +167,13 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Launcher tidak boleh keluar dengan tombol Back")
-    override fun onBackPressed() {
-        if (search.text.isNotEmpty()) search.text.clear()
-        hideKeyboard()
-    }
-
-    private fun hideKeyboard() {
-        search.clearFocus()
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
-    }
+    override fun onBackPressed() { /* tetap di Home */ }
 
     private fun updateClock() {
         val now = System.currentTimeMillis()
-        clock.text = Waktu.jam(now)
-        date.text = Waktu.hijriah(this, now)
+        jamView.set(Waktu.jam(now), Waktu.detik(now))
+        val tgl = Waktu.hijriah(this, now)
+        if (date.text != tgl) date.text = tgl
     }
 
     // ---------- Data & posisi ----------
@@ -231,8 +181,9 @@ class MainActivity : Activity() {
         val hidden = Hider.hiddenSet(this)
         visibleApps = Hider.launchableApps(this).filter { it.pkg !in hidden }
 
-        // Beri posisi untuk aplikasi baru / yang posisinya bentrok
+        // Beri posisi untuk aplikasi baru / yang posisinya bentrok: dok dulu (4 slot), lalu grid.
         val pos = Hider.positions(this)
+        val firstRun = pos.isEmpty()
         val taken = HashSet<Int>()
         val needSpot = ArrayList<AppEntry>()
         for (app in visibleApps) {
@@ -242,114 +193,138 @@ class MainActivity : Activity() {
         }
         var next = 0
         for (app in needSpot) {
+            val dockFree = (0 until 4).map { DOCK + it }.firstOrNull { it !in taken }
+            if (firstRun && dockFree != null) {
+                pos[app.pkg] = dockFree; taken.add(dockFree); continue
+            }
             while (next in taken) next++
             pos[app.pkg] = next; taken.add(next)
         }
         Hider.savePositions(this, pos)
-        render()
+        render(pos)
     }
 
-    private fun searching() = search.text.isNotBlank()
-
-    private fun filtered() = visibleApps.filter { it.label.contains(search.text.toString().trim(), true) }
-
-    private fun render() {
-        grid.clear()
-        if (searching()) {
-            filtered().forEachIndexed { i, app -> grid.put(cellView(app), i) }
-        } else {
-            val pos = Hider.positions(this)
-            visibleApps.forEach { app -> grid.put(cellView(app), pos[app.pkg] ?: 0) }
+    private fun render(pos: Map<String, Int> = Hider.positions(this)) {
+        grid.clear(); dock.clear()
+        for (app in visibleApps) {
+            val p = pos[app.pkg] ?: continue
+            if (p >= DOCK) dock.put(cellView(app, showLabel = false), p - DOCK)
+            else grid.put(cellView(app, showLabel = true), p)
         }
-        grid.requestLayout()
+        grid.requestLayout(); dock.requestLayout()
     }
 
     private fun savePositions() {
         val pos = Hider.positions(this)
-        for ((v, c) in grid.cells) pos[(v.tag as AppEntry).pkg] = c
+        for (g in listOf(grid, dock))
+            for ((v, c) in g.cells) pos[(v.tag as AppEntry).pkg] = g.offset + c
         Hider.savePositions(this, pos)
     }
 
     // ---------- Tampilan satu ikon ----------
-    private fun cellView(app: AppEntry): View {
+    private fun cellView(app: AppEntry, showLabel: Boolean): View {
         val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             tag = app
+            contentDescription = app.label
         }
+        val iconBox = FrameLayout(this)
         val icon = ImageView(this).apply { setImageDrawable(app.icon) }
-        cell.addView(icon, LinearLayout.LayoutParams(dp(58), dp(58)))
-        cell.addView(TextView(this).apply {
-            text = if (Hider.isLocked(this@MainActivity, app.pkg)) "🔒 ${app.label}" else app.label
+        iconBox.addView(icon, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER))
+        if (Hider.isLocked(this, app.pkg)) {
+            iconBox.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_lock_badge)
+                scaleType = ImageView.ScaleType.CENTER
+                background = Ui.solid(context, Ui.ACCENT, 10)
+                elevation = dp(3).toFloat()
+            }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP or Gravity.END))
+        }
+        cell.addView(iconBox, LinearLayout.LayoutParams(dp(66), dp(64)))
+        if (showLabel) cell.addView(TextView(this).apply {
+            text = app.label
             setTextColor(Color.WHITE)
             textSize = 12f
+            typeface = Ui.font(context, 700)
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(6f, 0f, 1.5f, Color.argb(200, 0, 0, 0))
-            setPadding(dp(4), dp(6), dp(4), 0)
+            setPadding(dp(4), dp(2), dp(4), 0)
         }, LinearLayout.LayoutParams(-1, -2))
 
         cell.setOnClickListener { launch(app) }
-        cell.setOnLongClickListener {
-            if (searching()) {
-                openInfo(app.pkg)
-            } else {
-                startDrag(cell, icon)
-            }
-            true
-        }
+        cell.setOnLongClickListener { startDrag(cell, icon); true }
         Ui.pressEffect(cell)
         return cell
     }
 
-    // ---------- Seret & lepas ----------
+    // ---------- Seret & lepas (antar grid dan dok) ----------
     private fun startDrag(cell: View, icon: View) {
-        hideKeyboard()
         infoBar.visibility = View.VISIBLE
         infoBar.alpha = 0f
         infoBar.animate().alpha(1f).setDuration(150).start()
         header.animate().alpha(0f).setDuration(150).start()
         grid.extraRow = true
         grid.requestLayout()
-        cell.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         cell.startDragAndDrop(ClipData.newPlainText("pkg", (cell.tag as AppEntry).pkg),
             View.DragShadowBuilder(icon), cell, 0)
         cell.animate().alpha(0.25f).setDuration(120).start()
     }
 
-    private fun onGridDrag(e: DragEvent): Boolean {
+    private fun ownerOf(v: View): HomeGrid? = when {
+        grid.cells.containsKey(v) -> grid
+        dock.cells.containsKey(v) -> dock
+        else -> null
+    }
+
+    private fun onGridDrag(target: HomeGrid, e: DragEvent): Boolean {
         val dragged = e.localState as? View ?: return false
         when (e.action) {
             DragEvent.ACTION_DRAG_STARTED -> return true
             DragEvent.ACTION_DRAG_LOCATION -> {
-                grid.highlight = grid.cellAt(e.x, e.y)
-                // gulir otomatis saat mendekati tepi atas/bawah
-                val edge = dp(64)
-                val relY = e.y - scroll.scrollY
-                if (relY > scroll.height - edge) scroll.scrollBy(0, dp(14))
-                else if (relY < edge) scroll.scrollBy(0, -dp(14))
+                target.highlight = target.cellAt(e.x, e.y)
+                if (target === grid) {
+                    // gulir otomatis saat mendekati tepi atas/bawah
+                    val edge = dp(64)
+                    val relY = e.y - scroll.scrollY
+                    if (relY > scroll.height - edge) scroll.scrollBy(0, dp(14))
+                    else if (relY < edge) scroll.scrollBy(0, -dp(14))
+                }
             }
-            DragEvent.ACTION_DRAG_EXITED -> grid.highlight = -1
+            DragEvent.ACTION_DRAG_EXITED -> target.highlight = -1
             DragEvent.ACTION_DROP -> {
-                val target = grid.cellAt(e.x, e.y)
-                val from = grid.cells[dragged] ?: return true
-                val other = grid.viewAt(target)
-                if (other != null && other !== dragged) grid.cells[other] = from // tukar posisi
-                grid.cells[dragged] = target
+                val source = ownerOf(dragged) ?: return true
+                val from = source.cells[dragged] ?: return true
+                val to = target.cellAt(e.x, e.y)
+                val other = target.viewAt(to)
+                if (other === dragged) return true
+
+                // Ikon yang tertimpa pindah ke tempat asal ikon yang diseret (tukar posisi)
+                if (other != null) {
+                    target.take(other)
+                    val app = other.tag as AppEntry
+                    source.put(cellView(app, showLabel = source === grid).also { it.alpha = 1f }, from)
+                }
+                source.take(dragged)
+                val app = dragged.tag as AppEntry
+                target.put(cellView(app, showLabel = target === grid), to)
                 savePositions()
-                grid.requestLayout()
+                grid.requestLayout(); dock.requestLayout()
             }
             DragEvent.ACTION_DRAG_ENDED -> {
                 dragged.animate().alpha(1f).setDuration(150).start()
-                grid.highlight = -1
-                grid.extraRow = false
-                grid.requestLayout()
-                infoBar.animate().alpha(0f).setDuration(150).withEndAction {
-                    infoBar.visibility = View.GONE
-                    infoBar.background = Ui.glass(this, 24, 0x40)
-                }.start()
-                header.animate().alpha(1f).setDuration(150).start()
+                target.highlight = -1
+                if (target === grid) {
+                    grid.extraRow = false
+                    grid.requestLayout()
+                    infoBar.animate().alpha(0f).setDuration(150).withEndAction {
+                        infoBar.visibility = View.GONE
+                        infoBar.background = Ui.glass(this, 24, 0x40)
+                    }.start()
+                    header.animate().alpha(1f).setDuration(150).start()
+                }
             }
         }
         return true

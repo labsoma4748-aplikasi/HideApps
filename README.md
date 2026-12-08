@@ -6,13 +6,13 @@
 3. Install APK ke HP.
 
 ## Layar utama
-- Latar memakai wallpaper LABSOMA, pencarian di bawah.
-- Di atas tampil **Jam Wis (Istiwa')** Sidogiri (12:00 = zawal) dan **tanggal Hijriah**
+- Latar memakai wallpaper LABSOMA. Dok kaca 4 aplikasi di paling bawah (ikon bisa diseret masuk/keluar dok).
+- Di atas tampil **tanggal Hijriah** lalu **Jam Wis (Istiwa')** Sidogiri format 12 jam (12:00 = zawal)
+  dengan detik bergulir dan tulisan WIS (font Nunito, diunduh otomatis saat build). Tanggal Hijriah
   yang berganti saat maghrib ("Malam Jum'at, ..."). Jika tanggal berbeda dengan ketetapan
   setempat, atur di Pengaturan → **Koreksi Tanggal Hijriah** (−2..+2 hari).
 - **Atur posisi ikon:** tekan lama ikon lalu seret ke kotak mana saja (bisa ditukar dengan ikon lain).
 - **Info aplikasi:** tekan lama ikon lalu seret ke tombol "Info aplikasi" yang muncul di atas.
-- Ketik di pencarian lalu Enter untuk membuka hasil pertama.
 
 ## Cara pakai
 1. Buka aplikasi, tekan tombol Home, pilih **Launcher Aman** sebagai launcher default ("Selalu").

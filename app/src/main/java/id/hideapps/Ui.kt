@@ -18,6 +18,29 @@ object Ui {
     const val ACCENT_SOFT = 0x553D7BFF
     const val TEXT_DIM = 0xFFB8C4E0.toInt()
 
+    private val fonts = HashMap<Int, android.graphics.Typeface>()
+
+    /**
+     * Font Nunito (bulat & tebal). File-nya diunduh otomatis saat build di GitHub
+     * ke assets/fonts/Nunito.ttf. Jika tidak ada, pakai font bawaan yang tebal.
+     */
+    fun font(ctx: Context, weight: Int = 800): android.graphics.Typeface = fonts.getOrPut(weight) {
+        val path = "fonts/Nunito.ttf"
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                android.graphics.Typeface.Builder(ctx.assets, path)
+                    .setFontVariationSettings("'wght' $weight").build()
+                    ?: throw Exception()
+            } else {
+                android.graphics.Typeface.create(
+                    android.graphics.Typeface.createFromAsset(ctx.assets, path),
+                    android.graphics.Typeface.BOLD)
+            }
+        } catch (_: Exception) {
+            android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        }
+    }
+
     fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
     /** Latar kaca transparan dengan sudut membulat. */
@@ -65,7 +88,7 @@ object Ui {
         this.text = text
         textSize = size
         setTextColor(Color.WHITE)
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = font(ctx, 800)
         setShadowLayer(8f, 0f, 2f, Color.argb(160, 0, 0, 0))
     }
 

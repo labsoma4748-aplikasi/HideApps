@@ -55,14 +55,19 @@ object Waktu {
         return 12 + Math.toDegrees(acos(cosH.coerceIn(-1.0, 1.0))) / 15
     }
 
+    /** Jam Wis format 12 jam, mis. "4:00". */
     fun jam(now: Long = System.currentTimeMillis()): String {
         val c = Calendar.getInstance(UTC).apply { timeInMillis = istiwa(now) }
-        return "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+        val h = c.get(Calendar.HOUR_OF_DAY) % 12
+        return "%d:%02d".format(if (h == 0) 12 else h, c.get(Calendar.MINUTE))
     }
 
-    /** Milidetik sampai menit Istiwa' berikutnya (untuk memperbarui jam tepat waktu). */
-    fun sampaiMenitBerikut(now: Long = System.currentTimeMillis()): Long =
-        60_000 - istiwa(now).mod(60_000L) + 50
+    fun detik(now: Long = System.currentTimeMillis()): Int =
+        Calendar.getInstance(UTC).apply { timeInMillis = istiwa(now) }.get(Calendar.SECOND)
+
+    /** Milidetik sampai detik Istiwa' berikutnya. */
+    fun sampaiDetikBerikut(now: Long = System.currentTimeMillis()): Long =
+        1_000 - istiwa(now).mod(1_000L) + 15
 
     // ---------- Koreksi Hijriah (−2..+2 hari, menyesuaikan rukyah/ketetapan setempat) ----------
     fun koreksi(ctx: Context) =
