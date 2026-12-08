@@ -11,11 +11,25 @@ android {
         applicationId = "id.hideapps"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+    // Kunci tetap: semua build (termasuk dari GitHub) memakai tanda tangan yang sama,
+    // sehingga versi baru bisa langsung menimpa versi lama.
+    signingConfigs {
+        create("tetap") {
+            storeFile = file("launcher-aman.jks")
+            storePassword = "launcheraman"
+            keyAlias = "launcheraman"
+            keyPassword = "launcheraman"
+        }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug { signingConfig = signingConfigs.getByName("tetap") }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("tetap")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -55,7 +55,7 @@ class HideActivity : Activity() {
         }
         root.addView(row("Sembunyikan Semua" to { confirmHideAll() }, "Tampilkan Semua" to { setAll(false) }))
         root.addView(row("Kunci Semua" to { lockAll(true) }, "Buka Semua Kunci" to { lockAll(false) }))
-        root.addView(row("Mode Kiosk ON/OFF" to { toggleKiosk() }))
+        root.addView(row("Mode Kiosk ON/OFF" to { toggleKiosk() }, "Lepas Device Owner" to { releaseOwner() }))
         root.addView(row(
             "Ganti PIN" to { Hider.createPin(this) },
             "Aktifkan Kunci" to { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
@@ -103,6 +103,25 @@ class HideActivity : Activity() {
         val keep = if (Hider.isDeviceOwner(this)) Hider.settingsPackage(this) else null
         apps.filter { it.pkg != keep }.forEach { Hider.setHidden(this, it.pkg, hide) }
         reload()
+    }
+
+    private fun releaseOwner() {
+        if (!Hider.isDeviceOwner(this)) {
+            Toast.makeText(this, "Aplikasi ini bukan Device Owner", Toast.LENGTH_SHORT).show(); return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Lepas Device Owner?")
+            .setMessage("Semua aplikasi akan ditampilkan lagi dan Mode Kiosk dimatikan. Setelah itu aplikasi ini bisa di-uninstall biasa.")
+            .setPositiveButton("Lepas") { _, _ ->
+                setAll(false)
+                Hider.setKiosk(this, false)
+                val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                @Suppress("DEPRECATION") dpm.clearDeviceOwnerApp(packageName)
+                Toast.makeText(this, "Device Owner dilepas", Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun toggleKiosk() {
