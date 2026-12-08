@@ -117,6 +117,20 @@ object Hider {
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
     }
 
+    // ---------- Posisi ikon di layar utama ----------
+    private const val KEY_POS = "positions"
+
+    fun positions(ctx: Context): MutableMap<String, Int> {
+        val raw = prefs(ctx).getString(KEY_POS, "") ?: ""
+        return raw.split(';').mapNotNull {
+            val p = it.split('=')
+            if (p.size == 2) p[1].toIntOrNull()?.let { i -> p[0] to i } else null
+        }.toMap().toMutableMap()
+    }
+
+    fun savePositions(ctx: Context, map: Map<String, Int>) =
+        prefs(ctx).edit().putString(KEY_POS, map.entries.joinToString(";") { "${it.key}=${it.value}" }).apply()
+
     // ---------- Mode Kiosk ----------
     private const val KEY_KIOSK = "kiosk"
 

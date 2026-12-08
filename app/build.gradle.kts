@@ -11,8 +11,8 @@ android {
         applicationId = "id.hideapps"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     // Kunci tetap: semua build (termasuk dari GitHub) memakai tanda tangan yang sama,
     // sehingga versi baru bisa langsung menimpa versi lama.

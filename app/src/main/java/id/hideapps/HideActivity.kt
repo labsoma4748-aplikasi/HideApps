@@ -20,52 +20,81 @@ class HideActivity : Activity() {
     private val hidden = mutableSetOf<String>()
     private val locked = mutableSetOf<String>()
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = Ui.dp(this, v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#101418"))
-            setPadding(dp(12), dp(24), dp(12), dp(12))
+            setPadding(dp(16), 0, dp(16), 0)
         }
 
-        root.addView(TextView(this).apply {
-            text = "Sembunyikan & Kunci Aplikasi"
-            textSize = 22f
-            setTextColor(Color.WHITE)
+        // Header: logo + judul
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(12))
+            addView(ImageView(context).apply { setImageResource(R.drawable.logo) },
+                LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, 0, 0)
+                addView(Ui.title(context, "Pengaturan", 22f))
+                addView(TextView(context).apply {
+                    text = "Sembunyikan & kunci aplikasi"
+                    textSize = 13f
+                    setTextColor(Ui.TEXT_DIM)
+                })
+            })
         })
 
+        // Kartu status
         status = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, dp(4), 0, dp(8))
+            textSize = 12.5f
+            setTextColor(Color.WHITE)
+            setLineSpacing(dp(3).toFloat(), 1f)
+            background = Ui.glass(context, 18, 0x22)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         root.addView(status)
 
-        fun row(vararg b: Pair<String, () -> Unit>) = LinearLayout(this).apply {
-            b.forEach { (label, action) ->
-                addView(Button(context).apply {
-                    text = label
-                    textSize = 12f
-                    setOnClickListener { action() }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fun row(vararg b: Triple<String, Boolean, () -> Unit>) = LinearLayout(this).apply {
+            setPadding(0, dp(8), 0, 0)
+            b.forEachIndexed { i, (label, primary, action) ->
+                addView(Ui.button(context, label, primary, action),
+                    LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                        if (i > 0) leftMargin = dp(8)
+                    })
             }
         }
-        root.addView(row("Sembunyikan Semua" to { confirmHideAll() }, "Tampilkan Semua" to { setAll(false) }))
-        root.addView(row("Kunci Semua" to { lockAll(true) }, "Buka Semua Kunci" to { lockAll(false) }))
-        root.addView(row("Mode Kiosk ON/OFF" to { toggleKiosk() }, "Lepas Device Owner" to { releaseOwner() }))
+        root.addView(row(Triple("🙈 Sembunyikan Semua", true) { confirmHideAll() },
+            Triple("👁 Tampilkan Semua", false) { setAll(false) }))
+        root.addView(row(Triple("🔒 Kunci Semua", true) { lockAll(true) },
+            Triple("🔓 Buka Semua Kunci", false) { lockAll(false) }))
+        root.addView(row(Triple("📌 Mode Kiosk", false) { toggleKiosk() },
+            Triple("🔑 Ganti PIN", false) { Hider.createPin(this) }))
         root.addView(row(
-            "Ganti PIN" to { Hider.createPin(this) },
-            "Aktifkan Kunci" to { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-            "Jadikan Launcher" to { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+            Triple("♿ Aktifkan Kunci", false) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+            Triple("🏠 Jadikan Launcher", false) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) },
+            Triple("⏏ Lepas Owner", false) { releaseOwner() }
         ))
 
+        // Daftar aplikasi dalam kartu kaca
         adapter = Adapter()
-        root.addView(ListView(this).apply { adapter = this@HideActivity.adapter },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        val list = ListView(this).apply {
+            adapter = this@HideActivity.adapter
+            divider = null
+            selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            isVerticalScrollBarEnabled = false
+            background = Ui.glass(context, 20, 0x1A)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            clipToPadding = false
+        }
+        root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12); bottomMargin = dp(8) })
+
+        setContentView(Ui.withWallpaper(this, root, dim = 170))
+        Ui.edgeToEdge(this, root, dp(8), dp(4))
     }
 
     override fun onResume() {
@@ -78,14 +107,12 @@ class HideActivity : Activity() {
         hidden.clear(); hidden.addAll(Hider.hiddenSet(this))
         locked.clear(); locked.addAll(Hider.lockedSet(this))
         val owner = Hider.isDeviceOwner(this)
-        status.text = (if (owner)
-            "Mode: DEVICE OWNER — aplikasi disembunyikan di level sistem (tidak muncul di launcher mana pun)."
-        else
-            "Mode: LAUNCHER — aplikasi hanya hilang dari launcher ini. Jadikan aplikasi ini launcher default.") +
-            "\nKunci: " + (if (Hider.isLockServiceOn(this)) "AKTIF ✅"
-                else "BELUM AKTIF ⚠️ — tekan 'Aktifkan Kunci', lalu nyalakan 'Kunci Aplikasi (Launcher Aman)'") +
-            "\nMode Kiosk: " + (if (Hider.kioskOn(this)) "AKTIF 🔒" else "mati") +
-            "\nTersembunyi: ${hidden.size} · Terkunci: ${locked.size} dari ${apps.size} aplikasi"
+        status.text = "🙈 ${hidden.size} tersembunyi   ·   🔒 ${locked.size} terkunci   ·   ${apps.size} aplikasi" +
+            "\n" + (if (owner) "🛡 Mode Device Owner: sembunyi total di seluruh sistem"
+                     else "📱 Mode Launcher: aplikasi hilang dari layar utama ini") +
+            "\n" + (if (Hider.isLockServiceOn(this)) "✅ Layanan kunci aktif"
+                     else "⚠️ Layanan kunci belum aktif — tekan ‘Aktifkan Kunci’") +
+            "\n" + (if (Hider.kioskOn(this)) "📌 Mode Kiosk: AKTIF" else "📌 Mode Kiosk: mati")
         adapter.notifyDataSetChanged()
     }
 
@@ -156,6 +183,20 @@ class HideActivity : Activity() {
         reload()
     }
 
+    /** Chip toggle bulat: biru saat aktif, kaca saat mati. */
+    private fun chip(text: String) = TextView(this).apply {
+        this.text = text
+        textSize = 12f
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(7), dp(12), dp(7))
+    }
+
+    private fun styleChip(c: TextView, on: Boolean) {
+        c.background = if (on) Ui.solid(this, Ui.ACCENT, 16) else Ui.glass(this, 16, 0x1A)
+        c.alpha = if (on) 1f else 0.8f
+    }
+
     inner class Adapter : BaseAdapter() {
         override fun getCount() = apps.size
         override fun getItem(p: Int) = apps[p]
@@ -165,33 +206,36 @@ class HideActivity : Activity() {
             val rowView = (convertView as? LinearLayout) ?: LinearLayout(this@HideActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)))
+                setPadding(dp(10), dp(8), dp(8), dp(8))
+                addView(ImageView(context), LinearLayout.LayoutParams(dp(42), dp(42)))
                 addView(TextView(context).apply {
                     setTextColor(Color.WHITE)
                     textSize = 15f
-                    setPadding(dp(12), 0, 0, 0)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(12), 0, dp(8), 0)
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(Switch(context).apply { text = "Kunci "; setTextColor(Color.LTGRAY); textSize = 11f })
-                addView(Switch(context).apply { text = "Sembunyi "; setTextColor(Color.LTGRAY); textSize = 11f })
+                addView(chip("🔒 Kunci"))
+                addView(chip("🙈 Sembunyi"), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) })
             }
             val app = apps[p]
             (rowView.getChildAt(0) as ImageView).setImageDrawable(app.icon)
             (rowView.getChildAt(1) as TextView).text = app.label
-            val lockSw = rowView.getChildAt(2) as Switch
-            lockSw.setOnCheckedChangeListener(null)
-            lockSw.isChecked = app.pkg in locked
-            lockSw.setOnCheckedChangeListener { _, checked ->
-                Hider.setLocked(this@HideActivity, app.pkg, checked)
+
+            val lockChip = rowView.getChildAt(2) as TextView
+            styleChip(lockChip, app.pkg in locked)
+            lockChip.setOnClickListener {
+                Hider.setLocked(this@HideActivity, app.pkg, app.pkg !in locked)
                 reload()
             }
-            val hideSw = rowView.getChildAt(3) as Switch
-            hideSw.setOnCheckedChangeListener(null)
-            hideSw.isChecked = app.pkg in hidden
-            hideSw.setOnCheckedChangeListener { _, checked ->
-                Hider.setHidden(this@HideActivity, app.pkg, checked)
+            val hideChip = rowView.getChildAt(3) as TextView
+            styleChip(hideChip, app.pkg in hidden)
+            hideChip.setOnClickListener {
+                Hider.setHidden(this@HideActivity, app.pkg, app.pkg !in hidden)
                 reload()
             }
+            // baris tersembunyi tampil lebih redup
+            rowView.getChildAt(0).alpha = if (app.pkg in hidden) 0.4f else 1f
             return rowView
         }
     }

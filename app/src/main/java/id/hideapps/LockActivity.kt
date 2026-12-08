@@ -20,7 +20,7 @@ class LockActivity : Activity() {
 
     private var pkg: String = ""
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = Ui.dp(this, v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,28 +35,41 @@ class LockActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#101418"))
             setPadding(dp(32), dp(32), dp(32), dp(32))
         }
-        if (icon != null) root.addView(ImageView(this).apply { setImageDrawable(icon) },
+        // Kartu kaca di tengah
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = Ui.glass(context, 28, 0x26)
+            setPadding(dp(24), dp(28), dp(24), dp(24))
+        }
+        root.addView(card, LinearLayout.LayoutParams(-1, -2))
+        if (icon != null) card.addView(ImageView(this).apply { setImageDrawable(icon) },
             LinearLayout.LayoutParams(dp(72), dp(72)))
-        root.addView(TextView(this).apply {
-            text = "🔒 $label terkunci"
-            textSize = 20f
-            setTextColor(Color.WHITE)
+        card.addView(Ui.title(this, label, 20f).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, dp(16))
+            setPadding(0, dp(14), 0, dp(2))
+        })
+        card.addView(TextView(this).apply {
+            text = "🔒 Aplikasi ini terkunci"
+            textSize = 13f
+            setTextColor(Ui.TEXT_DIM)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(18))
         })
 
         val pin = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             hint = "Masukkan PIN"
-            setHintTextColor(Color.GRAY)
+            setHintTextColor(Color.argb(150, 255, 255, 255))
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             textSize = 24f
+            letterSpacing = 0.4f
+            background = Ui.glass(context, 18, 0x22)
         }
-        root.addView(pin, LinearLayout.LayoutParams(dp(220), LinearLayout.LayoutParams.WRAP_CONTENT))
+        card.addView(pin, LinearLayout.LayoutParams(-1, dp(58)))
 
         // Cek otomatis setiap kali angka diketik
         pin.addTextChangedListener(object : TextWatcher {
@@ -67,14 +80,21 @@ class LockActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
 
-        root.addView(Button(this).apply {
-            text = "Buka"
-            setOnClickListener {
-                if (Hider.checkPin(this@LockActivity, pin.text.toString())) unlock()
-                else { pin.text.clear(); Toast.makeText(context, "PIN salah", Toast.LENGTH_SHORT).show() }
+        card.addView(Ui.button(this, "Buka", primary = true) {
+            if (Hider.checkPin(this@LockActivity, pin.text.toString())) unlock()
+            else {
+                pin.text.clear()
+                pin.animate().translationX(dp(12).toFloat()).setDuration(50).withEndAction {
+                    pin.animate().translationX(-dp(12).toFloat()).setDuration(50).withEndAction {
+                        pin.animate().translationX(0f).setDuration(50).start()
+                    }.start()
+                }.start()
+                Toast.makeText(this, "PIN salah", Toast.LENGTH_SHORT).show()
             }
-        })
-        setContentView(root)
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(14) })
+        card.addView(ImageView(this).apply { setImageResource(R.drawable.logo); alpha = 0.9f },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { topMargin = dp(20) })
+        setContentView(Ui.withWallpaper(this, root, dim = 120))
 
         pin.requestFocus()
         pin.postDelayed({

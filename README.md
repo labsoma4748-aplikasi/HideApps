@@ -5,6 +5,12 @@
 2. Tunggu Gradle sync, lalu **Build > Build APK(s)**.
 3. Install APK ke HP.
 
+## Layar utama
+- Latar memakai wallpaper LABSOMA, jam & tanggal di atas, pencarian di bawah.
+- **Atur posisi ikon:** tekan lama ikon lalu seret ke kotak mana saja (bisa ditukar dengan ikon lain).
+- **Info aplikasi:** tekan lama ikon lalu seret ke tombol "Info aplikasi" yang muncul di atas.
+- Ketik di pencarian lalu Enter untuk membuka hasil pertama.
+
 ## Cara pakai
 1. Buka aplikasi, tekan tombol Home, pilih **Launcher Aman** sebagai launcher default ("Selalu").
 2. Ketuk **jam** di layar utama **5x cepat** → buat PIN → pilih aplikasi yang disembunyikan
