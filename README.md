@@ -6,7 +6,10 @@
 3. Install APK ke HP.
 
 ## Layar utama
-- Latar memakai wallpaper LABSOMA, jam & tanggal di atas, pencarian di bawah.
+- Latar memakai wallpaper LABSOMA, pencarian di bawah.
+- Di atas tampil **Jam Wis (Istiwa')** Sidogiri (12:00 = zawal) dan **tanggal Hijriah**
+  yang berganti saat maghrib ("Malam Jum'at, ..."). Jika tanggal berbeda dengan ketetapan
+  setempat, atur di Pengaturan → **Koreksi Tanggal Hijriah** (−2..+2 hari).
 - **Atur posisi ikon:** tekan lama ikon lalu seret ke kotak mana saja (bisa ditukar dengan ikon lain).
 - **Info aplikasi:** tekan lama ikon lalu seret ke tombol "Info aplikasi" yang muncul di atas.
 - Ketik di pencarian lalu Enter untuk membuka hasil pertama.

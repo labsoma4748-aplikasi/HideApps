@@ -47,8 +47,13 @@ class MainActivity : Activity() {
     private val pkgReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = reload()
     }
-    private val tickReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = updateClock()
+    // Jam Wis diperbarui tepat di pergantian menit Istiwa'
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            updateClock()
+            handler.postDelayed(this, Waktu.sampaiMenitBerikut())
+        }
     }
 
     private fun dp(v: Int) = Ui.dp(this, v)
@@ -81,6 +86,14 @@ class MainActivity : Activity() {
             letterSpacing = 0.05f
             setShadowLayer(8f, 0f, 2f, Color.argb(170, 0, 0, 0))
         }
+        header.addView(TextView(this).apply {
+            text = "JAM WIS"
+            textSize = 11f
+            letterSpacing = 0.3f
+            setTextColor(Color.WHITE)
+            background = Ui.solid(context, Ui.ACCENT_SOFT, 10)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+        })
         header.addView(clock); header.addView(date)
         top.addView(header, FrameLayout.LayoutParams(-1, -2))
 
@@ -163,19 +176,18 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         })
-        registerReceiver(tickReceiver, IntentFilter(Intent.ACTION_TIME_TICK))
     }
 
     override fun onDestroy() {
         unregisterReceiver(pkgReceiver)
-        unregisterReceiver(tickReceiver)
         super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
         Hider.unlockedPkg = null // kembali ke Home → aplikasi terkunci dikunci lagi
-        updateClock()
+        handler.removeCallbacks(tick)
+        tick.run()
         reload()
         if (Hider.kioskOn(this)) {
             Hider.immersive(this)
@@ -187,6 +199,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        handler.removeCallbacks(tick)
         if (search.text.isNotEmpty()) search.text.clear()
         hideKeyboard()
     }
@@ -208,9 +221,9 @@ class MainActivity : Activity() {
     }
 
     private fun updateClock() {
-        val now = Date()
-        clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        date.text = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(now)
+        val now = System.currentTimeMillis()
+        clock.text = Waktu.jam(now)
+        date.text = Waktu.hijriah(this, now)
     }
 
     // ---------- Data & posisi ----------

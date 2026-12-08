@@ -79,6 +79,7 @@ class HideActivity : Activity() {
             Triple("🏠 Jadikan Launcher", false) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) },
             Triple("⏏ Lepas Owner", false) { releaseOwner() }
         ))
+        root.addView(row(Triple("📅 Koreksi Tanggal Hijriah", false) { koreksiHijriah() }))
 
         // Daftar aplikasi dalam kartu kaca
         adapter = Adapter()
@@ -175,6 +176,20 @@ class HideActivity : Activity() {
                 finish() // MainActivity akan memulai kiosk
             }
             .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun koreksiHijriah() {
+        val pilihan = arrayOf("−2 hari", "−1 hari", "0 (tanpa koreksi)", "+1 hari", "+2 hari")
+        val now = Waktu.koreksi(this)
+        AlertDialog.Builder(this)
+            .setTitle("Koreksi Tanggal Hijriah")
+            .setSingleChoiceItems(pilihan, now + 2) { d, i ->
+                Waktu.setKoreksi(this, i - 2)
+                Toast.makeText(this, Waktu.hijriah(this), Toast.LENGTH_LONG).show()
+                d.dismiss()
+            }
+            .setNegativeButton("Tutup", null)
             .show()
     }
 
